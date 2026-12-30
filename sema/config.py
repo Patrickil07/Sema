@@ -33,6 +33,7 @@ DEFAULTS = {
         "learn": "alt+shift+l",         # learning mode: Spanish-English bridges in the selection
     },
     "learning": {"known": ["es"], "target": "en"},  # languages the user knows / is learning
+    "learn_while_listening": True,     # underline recognizable words while reading the learned language
     "server": {"enabled": True, "port": 51789, "token": ""},
     "openai": {"api_key": "", "model": "gpt-4o-mini-tts", "instructions": ""},
     "elevenlabs": {"api_key": "", "model": "eleven_multilingual_v2"},

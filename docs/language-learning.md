@@ -46,3 +46,12 @@ Endpoints: `GET /learn` (the page), `GET /learn/data`, `POST /learn/analyze`, `P
 - Verb forms are matched only in the infinitive and past participle (explican, aumenta are missed).
 - Not yet run on Windows; the logic is covered by `tests/test_learn.py`.
 - Open: combine several known languages (Spanish + Italian toward French) and score grammar separately.
+
+## Learn while you listen (`sema/learn/listen.py`)
+
+Borrowed from Selah's habit of keeping study tools next to the text. When Sema reads a text in the language you are learning (the direction set on the learning page), it underlines every word you can already recognize, in its rule family's color, as each sentence is read. False friends get a red wavy line. Words in your own language are never underlined.
+
+- **Chrome and Edge extension:** the underlines build up on the page sentence by sentence. Hover an underlined word to see its twin and the rule ("universidad = university · -dad → -ty", or the false friend's real meaning). A chip on the reading bar says how much of the text you already know ("56% you know"). Esc clears the lines once reading has stopped; the bar's ✕ clears them too. This needs the desktop app running and paired, because the word analysis runs there. It works with both the app's voices and the browser's own voice.
+- **Desktop app (Word, Outlook, PDFs, OCR):** the mini player shows the sentence being read with the same colored underlines.
+- **Switch:** tray menu → "Learn while you listen" (on by default), stored as `learn_while_listening` in the config.
+- **API:** `POST /learn/marks` with `{"segments": [{"id", "text"}]}` returns the marks per sentence, with character offsets, family, color and a one-line hint. The language is decided once on the whole reading, so a short quote in another language doesn't flip it.

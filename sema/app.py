@@ -211,6 +211,9 @@ class SemaApp:
             Item("Voice engine", Menu(backend_items)),
             Item("Voice", Menu(voice_items)),
             Item("Speed", Menu(speed_items)),
+            Item("Learn while you listen (underline words I know)",
+                 lambda: self.cfg.set("learn_while_listening", not self.cfg.get("learn_while_listening", True)),
+                 checked=lambda _: self.cfg.get("learn_while_listening", True)),
             Item("Show mini player", lambda: self.cfg.set("show_player", not self.cfg["show_player"]),
                  checked=lambda _: self.cfg["show_player"]),
             Menu.SEPARATOR,
@@ -235,6 +238,18 @@ class SemaApp:
                     log.warning("offline voice not ready: %s", e)
             threading.Thread(target=load, name="sema-kokoro", daemon=True).start()
 
+    def _warm_learning(self):
+        """Build the word lists for "learn while you listen" in the background, so
+        the first sentence read is underlined without a pause."""
+        if self.cfg.get("learn_while_listening", True):
+            def load():
+                try:
+                    from .learn.bridge import lexicon
+                    lexicon()
+                except Exception as e:
+                    log.warning("learning word lists not ready: %s", e)
+            threading.Thread(target=load, name="sema-learn", daemon=True).start()
+
     def quit(self):
         try:
             import keyboard
@@ -253,6 +268,7 @@ class SemaApp:
         self.register_hotkeys()
         self.build_tray()
         self._warm_natural_voice()
+        self._warm_learning()
         hk = self.cfg["hotkeys"]["read"].upper()
         self.bridge.call(self.player.handle, {"type": "notice", "message": f"Sema is ready. Select text and press {hk}."})
         self.root.mainloop()

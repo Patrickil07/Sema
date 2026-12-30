@@ -44,9 +44,13 @@ class MiniPlayer:
         close = tk.Label(top, text="✕", fg=MUTED, bg=BG, cursor="hand2", font=("Segoe UI", 10))
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: (engine.stop(), self.hide()))
-        self.text = tk.Label(frame, text="", fg=FG, bg=BG, justify="left", anchor="w",
-                             wraplength=420, font=("Segoe UI", 11))
+        # A Text widget (not a Label) so "learn while you listen" can underline words.
+        self.text = tk.Text(frame, height=3, width=52, wrap="word", fg=FG, bg=BG, bd=0,
+                            highlightthickness=0, font=("Segoe UI", 11), cursor="arrow",
+                            padx=0, pady=0, takefocus=0)
         self.text.pack(fill="x", pady=(6, 6))
+        self.text.configure(state="disabled")
+        self._learn_tags = set()
         bar = tk.Frame(frame, bg=BG)
         bar.pack(fill="x")
         self.buttons = {}
@@ -100,7 +104,7 @@ class MiniPlayer:
         t = ev.get("type")
         if t == "chunk":
             text = ev["text"]
-            self.text.configure(text=text if len(text) < 260 else text[:257] + "…", fg=FG)
+            self.set_text(text if len(text) < 260 else text[:257] + "…", FG, self.learn_marks(text))
             self.buttons["play"].configure(text="⏸")
             if self.engine.config["show_player"]:
                 self.show()
@@ -109,14 +113,53 @@ class MiniPlayer:
             if ev["state"] == "idle":
                 self.hide_later()
         elif t in ("error", "warning"):
-            self.text.configure(text=ev["message"][:300], fg="#ffb4a8" if t == "error" else "#ffd98a")
+            self.set_text(ev["message"][:300], "#ffb4a8" if t == "error" else "#ffd98a")
             self.show()
             if t == "error":
                 self.hide_later(8000)
         elif t == "notice":
-            self.text.configure(text=ev["message"], fg=MUTED)
+            self.set_text(ev["message"], MUTED)
             self.show()
             self.hide_later(2500)
+
+    def learn_marks(self, text: str) -> list:
+        """Learn while you listen: bridges in the sentence, if it's in the language being learned."""
+        cfg = self.engine.config
+        if not cfg.get("learn_while_listening", True):
+            return []
+        try:
+            from .learn.listen import marks
+            return marks(text, cfg.get("learning"))["marks"]
+        except Exception as e:  # learning must never break reading
+            print("learn error:", e)
+            return []
+
+    def set_text(self, text: str, fg: str, marks: list | None = None):
+        t = self.text
+        t.configure(state="normal", fg=fg)
+        t.delete("1.0", "end")
+        t.insert("1.0", text)
+        for m in marks or []:
+            if m["end"] > len(text):
+                continue
+            tag = "learn-" + m["family"]
+            if tag not in self._learn_tags:
+                opts = {"underline": True}
+                if m["family"] == "false":
+                    opts["foreground"] = "#ff8a80"
+                try:
+                    t.tag_configure(tag, underlinefg=_bright(m["color"]), **opts)
+                except tk.TclError:  # Tk older than 8.6.6 has no underline color
+                    t.tag_configure(tag, **opts)
+                self._learn_tags.add(tag)
+            t.tag_add(tag, f"1.0+{m['start']}c", f"1.0+{m['end']}c")
+        t.configure(state="disabled")
+
+
+def _bright(color: str) -> str:
+    """The family colors are made for a light page; lift them for the dark player."""
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(int(c + (255 - c) * 0.45) for c in (r, g, b))
 
 
 def short_voice(v: str) -> str:

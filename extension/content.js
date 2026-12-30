@@ -189,6 +189,7 @@
     CSS.highlights.delete("sema-word");
     if (seg && seg.range) {
       CSS.highlights.set("sema-sentence", new Highlight(seg.range));
+      learn.show(seg);
       const r = seg.range.getBoundingClientRect();
       if (r.height && (r.top < 60 || r.bottom > innerHeight - 110)) {
         window.scrollBy({ top: r.top - innerHeight * 0.35, behavior: "smooth" });
@@ -220,6 +221,156 @@
     } catch (e) { /* ignore */ }
     return null;
   }
+
+  // ------------------------------------------------------------------ learn while you listen
+  // When the page is in the language you're learning (set in Sema's learning page), the
+  // words you can already recognize through your own language are underlined in their
+  // rule family's color as each sentence is read; false friends get a red wavy line.
+  // Hover a word to see its twin and the rule. The analysis comes from the desktop app.
+  const learn = (() => {
+    const FAMILIES = ["nouns", "adjectives", "verbs", "adverbs", "endings", "beginnings", "spelling",
+      "same", "lookalikes", "false"];
+    let marks = null;          // segment id -> marks from the app
+    let shown = new Set();     // segment ids already underlined
+    let entries = [];          // { range, mark } for hover
+    let groups = null;         // family -> Highlight
+    let token = 0;
+    const isLetter = (c) => !!c && /[\p{L}\p{M}]/u.test(c);
+
+    function clear() {
+      token++;
+      marks = null; shown = new Set(); entries = [];
+      if (hasHighlights) FAMILIES.forEach((f) => CSS.highlights.delete("sema-learn-" + f));
+      groups = null;
+      tip.hide();
+      ui.learn(null);
+    }
+
+    async function load(segs) {
+      clear();
+      const mine = token;
+      const r = await send({ type: "learn-marks", segments: segs.map(({ id, text }) => ({ id, text })) });
+      if (mine !== token || !r || r.error || !r.active) return;
+      marks = r.segments || {};
+      ui.learn(r);
+      // sentences read before the answer came back get their lines now
+      if (state.playing && state.segs === segs) for (let i = 0; i <= state.index; i++) show(segs[i]);
+    }
+
+    // Find each marked word, in order, in the DOM text of the sentence.
+    function rangesFor(seg, list) {
+      const root = seg.range.commonAncestorContainer.nodeType === 1
+        ? seg.range.commonAncestorContainer : seg.range.commonAncestorContainer.parentElement;
+      const parts = [];
+      let raw = "";
+      for (const n of textNodes(root, seg.range, false)) {
+        const s = n === seg.range.startContainer ? seg.range.startOffset : 0;
+        const e = n === seg.range.endContainer ? seg.range.endOffset : n.nodeValue.length;
+        parts.push({ node: n, base: s, at: raw.length, len: e - s });
+        raw += n.nodeValue.slice(s, e);
+      }
+      const at = (off, isEnd) => {
+        for (const p of parts) {
+          if (off < p.at + p.len || (isEnd && off === p.at + p.len)) return [p.node, p.base + off - p.at];
+        }
+        return null;
+      };
+      const out = [];
+      let cursor = 0;
+      for (const m of list) {
+        let i = raw.indexOf(m.word, cursor);
+        while (i >= 0 && (isLetter(raw[i - 1]) || isLetter(raw[i + m.word.length]))) i = raw.indexOf(m.word, i + 1);
+        if (i < 0) continue;
+        cursor = i + m.word.length;
+        const a = at(i, false), b = at(cursor, true);
+        if (!a || !b) continue;
+        try { const r = document.createRange(); r.setStart(...a); r.setEnd(...b); out.push({ range: r, mark: m }); }
+        catch (e) { /* node changed under us */ }
+      }
+      return out;
+    }
+
+    function show(seg) {
+      if (!marks || !hasHighlights || !seg || !seg.range || shown.has(seg.id)) return;
+      shown.add(seg.id);
+      const list = marks[seg.id];
+      if (!list || !list.length) return;
+      if (!groups) {
+        groups = {};
+        FAMILIES.forEach((f) => { groups[f] = new Highlight(); CSS.highlights.set("sema-learn-" + f, groups[f]); });
+      }
+      for (const e of rangesFor(seg, list)) {
+        (groups[e.mark.family] || groups.same).add(e.range);
+        entries.push(e);
+      }
+    }
+
+    function at(x, y) {
+      if (!entries.length) return null;
+      const pos = document.caretPositionFromPoint ? document.caretPositionFromPoint(x, y) : null;
+      const node = pos ? pos.offsetNode : document.caretRangeFromPoint?.(x, y)?.startContainer;
+      const off = pos ? pos.offset : document.caretRangeFromPoint?.(x, y)?.startOffset;
+      if (!node) return null;
+      for (const e of entries) {
+        try { if (!e.range.isPointInRange(node, off)) continue; } catch (err) { continue; }
+        for (const r of e.range.getClientRects()) {
+          if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 2 && y <= r.bottom + 2) return { entry: e, rect: r };
+        }
+      }
+      return null;
+    }
+
+    let pending = false;
+    document.addEventListener("mousemove", (ev) => {
+      if (!entries.length || pending) return;
+      pending = true;
+      requestAnimationFrame(() => {
+        pending = false;
+        const hit = at(ev.clientX, ev.clientY);
+        hit ? tip.show(hit.entry.mark, hit.rect) : tip.hide();
+      });
+    }, { passive: true });
+    document.addEventListener("scroll", () => tip.hide(), { passive: true, capture: true });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !state.playing && entries.length) clear();
+    });
+
+    return { load, show, clear, get active() { return !!marks; } };
+  })();
+
+  // the small card shown when hovering an underlined word
+  const tip = (() => {
+    let host, box;
+    function build() {
+      host = document.createElement("div");
+      host.className = "sema-host";
+      const root = host.attachShadow({ mode: "closed" });
+      root.innerHTML = `<style>
+        .t{position:fixed;z-index:2147483647;max-width:320px;padding:7px 11px;border-radius:10px;background:#14161c;
+          color:#f2f3f5;font:13px/1.35 "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.3);
+          border-left:4px solid var(--c);pointer-events:none}
+        .t b{font-weight:600} .t small{display:block;color:#9aa0ab;font-size:11.5px;margin-top:2px}</style>
+        <div class="t" role="tooltip"></div>`;
+      box = root.querySelector(".t");
+      host.style.display = "none";
+      document.documentElement.appendChild(host);
+    }
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    function show(m, rect) {
+      if (!host) build();
+      box.style.setProperty("--c", m.color);
+      const [head, ...rest] = m.hint.split(" · ");
+      box.innerHTML = m.kind === "false_friend"
+        ? `<b>False friend</b><small>${esc(m.hint)}</small>`
+        : `<b>${esc(head)}</b>${rest.length ? `<small>${esc(rest.join(" · "))}</small>` : ""}`;
+      host.style.display = "";
+      const w = box.offsetWidth, h = box.offsetHeight;
+      box.style.left = Math.max(6, Math.min(innerWidth - w - 6, rect.left)) + "px";
+      box.style.top = (rect.top - h - 8 < 4 ? rect.bottom + 8 : rect.top - h - 8) + "px";
+    }
+    function hide() { if (host) host.style.display = "none"; }
+    return { show, hide };
+  })();
 
   // ------------------------------------------------------------------ light normalisation for browser voices
   const ABBR = [[/\be\.g\.,?/g, "for example,"], [/\bi\.e\.,?/g, "that is,"], [/\betc\./g, "et cetera."],
@@ -257,6 +408,7 @@
     if (!segs || !segs.length) return toast("Nothing readable found here.");
     state.segs = segs;
     state.index = startIndex;
+    learn.load(segs);
     const eng = await send({ type: "engine" });
     state.rate = eng.settings?.rate || 1;
     state.mode = eng.desktop ? "desktop" : "browser";
@@ -364,7 +516,7 @@
 
   // ------------------------------------------------------------------ UI (shadow DOM so pages can't restyle it)
   const ui = (() => {
-    let host, root, labelEl, playBtn;
+    let host, root, labelEl, playBtn, learnEl;
     function build() {
       host = document.createElement("div");
       host.className = "sema-host";
@@ -379,6 +531,9 @@
           .play{background:#7c8cff;color:#fff} .play:hover{background:#6676ff}
           .label{color:#9aa0ab;padding:0 8px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
           .brand{color:#7c8cff;font-weight:600;padding-right:4px}
+          .learn{display:none;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#2a2410;
+            color:#e0b65c;font-size:12px;white-space:nowrap}
+          .learn i{width:7px;height:7px;border-radius:50%;background:#e0b65c}
         </style>
         <div class="bar" role="toolbar" aria-label="Sema reader">
           <span class="brand">Sema</span>
@@ -388,14 +543,17 @@
           <button data-a="slower" title="Slower">−</button>
           <button data-a="faster" title="Faster">+</button>
           <span class="label"></span>
+          <span class="learn" role="status"><i></i><span></span></span>
           <button data-a="stop" title="Stop">✕</button>
         </div>`;
       labelEl = root.querySelector(".label");
+      learnEl = root.querySelector(".learn");
       playBtn = root.querySelector(".play");
       root.querySelector(".bar").addEventListener("click", (e) => {
         const a = e.target.closest("button")?.dataset.a;
         ({ prev: () => jump(-1), next: () => jump(1), play: toggle, stop: () => { stop(); hide(); },
           slower: () => setRate(-0.1), faster: () => setRate(0.1) })[a]?.();
+        if (a === "stop") learn.clear();
       });
       document.documentElement.appendChild(host);
     }
@@ -407,7 +565,17 @@
       if (!state.playing) setTimeout(() => { if (!state.playing) hide(); }, 2500);
     }
     function label(t) { if (labelEl) labelEl.textContent = t; }
-    return { show, hide, update, label };
+    function learnInfo(r) {
+      if (!learnEl) return;
+      if (!r) { learnEl.style.display = "none"; return; }
+      const pct = Math.round((r.coverage || 0) * 100);
+      const other = r.lang === "es" ? "English" : "Spanish";
+      learnEl.querySelector("span").textContent = `${pct}% you know`;
+      learnEl.title = `Learn while you listen: ${pct}% of the words in this text have a ${other} twin. ` +
+        "They are underlined as Sema reads. Hover one to see its twin and the rule. Esc clears the lines.";
+      learnEl.style.display = "flex";
+    }
+    return { show, hide, update, label, learn: learnInfo };
   })();
 
   // floating "play" bubble next to a fresh selection
@@ -467,5 +635,5 @@
   });
 
   // exposed for tests
-  window.__sema = { sentences, buildSegments, textNodes, mainRoot, pageSegments, lightNormalize };
+  window.__sema = { sentences, buildSegments, textNodes, mainRoot, pageSegments, lightNormalize, learn, highlight };
 })();

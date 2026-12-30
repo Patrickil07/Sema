@@ -124,12 +124,25 @@ def make_app(engine) -> web.Application:
                                   "tokens": [t.to_dict() for t in result["tokens"] if t.kind != "function"],
                                   "baseline": baseline(prof["known"], prof["target"])})
 
+    async def learn_marks(request):
+        """Learn while you listen: the bridges to underline in each sentence being read."""
+        from .learn.listen import segment_marks
+        body = await request.json()
+        segs = [{"id": s.get("id", i), "text": str(s.get("text", ""))[:20000]}
+                for i, s in enumerate(body.get("segments") or [])][:2000]
+        if not cfg.get("learn_while_listening", True) or not segs:
+            return web.json_response({"active": False, "segments": {}})
+        result = await asyncio.get_running_loop().run_in_executor(
+            None, segment_marks, segs, cfg.get("learning"))
+        return web.json_response(result)
+
     app = web.Application(middlewares=[guard])
     app.add_routes([web.get("/ping", ping), web.get("/status", status), web.post("/speak", speak),
                     web.post("/control", control), web.get("/voices", voices),
                     web.post("/settings", settings), web.post("/learn/analyze", learn_analyze),
                     web.get("/learn", learn_page), web.get("/learn/data", learn_data),
-                    web.post("/learn/profile", learn_profile)])
+                    web.post("/learn/profile", learn_profile),
+                    web.post("/learn/marks", learn_marks)])
     return app
 
 

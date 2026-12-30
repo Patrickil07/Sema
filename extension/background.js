@@ -73,6 +73,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
         case "status":
           reply(await bridge("/status"));
           break;
+        case "learn-marks": {
+          // learn while you listen: works whenever the app is running and paired,
+          // even when the browser's own voice is reading
+          const s = await settings();
+          reply(s.token ? await bridge("/learn/marks", { segments: msg.segments }) : { active: false });
+          break;
+        }
         case "voices":
           reply(await bridge("/voices"));
           break;
