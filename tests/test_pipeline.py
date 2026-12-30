@@ -172,3 +172,32 @@ def test_natural_offline_voice_is_the_fallback_before_windows_voices(tmp_path):
     old.write_text(json.dumps({"fallback_order": ["edge", "sapi"]}))
     assert Config(old)["fallback_order"] == ["edge", "kokoro", "sapi"]
     assert "kokoro" in BACKENDS and BACKENDS["kokoro"]({}).default_voice() == "af_heart"
+
+
+def test_each_word_gets_a_voice_in_its_own_language(engine):
+    """Learning mode sends "información" and "information" as two segments with a language each,
+    so a Spanish word is never read with an English accent."""
+    eng, events, done = engine
+    Good.language_voices = {"es": "g-es", "en": "g"}
+    Good.seen.clear()
+    try:
+        eng.speak(segments=[{"id": 0, "text": "información", "lang": "es"},
+                            {"id": 1, "text": "information", "lang": "en"}])
+        assert done.wait(10)
+    finally:
+        Good.language_voices = {}
+    assert [(r.text, r.voice, r.language) for r in Good.seen] == [
+        ("información", "g-es", "es"), ("information", "g", "en")]
+
+
+def test_voice_for_language_per_backend():
+    from sema.voices.edge import EdgeBackend
+    from sema.voices.kokoro import KokoroBackend
+    edge, kok = EdgeBackend({}), KokoroBackend({})
+    assert edge.voice_for_language("en-US-AvaMultilingualNeural", "es") == "es-MX-DaliaNeural"
+    assert edge.voice_for_language("es-ES-ElviraNeural", "es") == "es-ES-ElviraNeural"   # user's own Spanish voice kept
+    assert edge.voice_for_language("en-US-AvaMultilingualNeural", "en") == "en-US-AvaMultilingualNeural"
+    assert edge.voice_for_language("en-US-AvaMultilingualNeural", None) == "en-US-AvaMultilingualNeural"
+    assert kok.voice_for_language("af_bella", "es") == "ef_dora"
+    assert kok.voice_for_language("af_bella", "en") == "af_bella"
+    assert kok.voice_for_language("em_alex", "es") == "em_alex"

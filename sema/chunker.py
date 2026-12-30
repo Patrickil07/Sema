@@ -18,6 +18,7 @@ class Chunk:
     text: str
     segment: int | str = 0      # id of the source segment (sentence/paragraph) for highlighting
     pause_after_ms: int = 0
+    lang: str | None = None     # "es"/"en" when the caller knows the language (learning mode)
 
 
 def split_sentences(paragraph: str) -> list[str]:

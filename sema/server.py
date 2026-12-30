@@ -50,7 +50,8 @@ def make_app(engine) -> web.Application:
         segments = body.get("segments")
         if segments:
             segments = [{"id": s.get("id", i), "text": str(s.get("text", ""))[:20000],
-                         "pause_after_ms": s.get("pause_after_ms", 0)}
+                         "pause_after_ms": s.get("pause_after_ms", 0),
+                         **({"lang": s["lang"]} if s.get("lang") in ("es", "en") else {})}
                         for i, s in enumerate(segments) if str(s.get("text", "")).strip()]
         engine.speak(str(body.get("text", ""))[:500000], source=body.get("source", "web"),
                      kind=body.get("kind"), segments=segments)

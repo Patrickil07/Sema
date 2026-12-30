@@ -133,10 +133,12 @@ class Engine:
             prepared.kind = kind
             chunks = []
             for s in segments:
-                spoken = norm(s["text"])
+                lang = s.get("lang") if s.get("lang") in ("es", "en") else None
+                spoken = norm(s["text"]) if not lang else normalize(
+                    s["text"], date_order=cfg["date_order"], url_mode=cfg["read_urls"], force_english=lang == "en")
                 for piece in _split_long(spoken, 520):
                     if piece.strip():
-                        chunks.append(Chunk(piece, s["id"], int(s.get("pause_after_ms", 0))))
+                        chunks.append(Chunk(piece, s["id"], int(s.get("pause_after_ms", 0)), lang))
         else:
             prepared = prepare(text, source, kind=kind, read_quoted_email=cfg["read_quoted_email"])
             chunks = chunk_text(norm(prepared.text), paragraph_pause_ms=cfg["paragraph_pause_ms"])
@@ -223,7 +225,7 @@ class Engine:
             azure_style=p.azure_style,
             previous_text=" ".join(c.text for c in chunks[max(0, i - 2):i]),
             next_text=chunks[i + 1].text if i + 1 < len(chunks) else "",
-            language=None if looks_english(chunk.text) else "auto")
+            language=chunk.lang or (None if looks_english(chunk.text) else "auto"))
         order = [self.config["backend"]] + [b for b in self.config["fallback_order"] if b != self.config["backend"]]
         errors = []
         for name in order:
@@ -232,7 +234,7 @@ class Engine:
             if not ok:
                 errors.append(f"{backend.label}: {why}")
                 continue
-            req.voice = self.config.voice_for(backend)
+            req.voice = backend.voice_for_language(self.config.voice_for(backend), chunk.lang)
             try:
                 result = await backend.synthesize(req)
             except VoiceError as e:
