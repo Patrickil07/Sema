@@ -30,7 +30,9 @@ DEFAULTS = {
         "slower": "alt+shift+down",
         "next": "alt+shift+right",
         "previous": "alt+shift+left",
+        "learn": "alt+shift+l",         # learning mode: Spanish-English bridges in the selection
     },
+    "learning": {"known": ["es"], "target": "en"},  # languages the user knows / is learning
     "server": {"enabled": True, "port": 51789, "token": ""},
     "openai": {"api_key": "", "model": "gpt-4o-mini-tts", "instructions": ""},
     "elevenlabs": {"api_key": "", "model": "eleven_multilingual_v2"},

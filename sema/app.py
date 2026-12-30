@@ -43,6 +43,22 @@ def _icon_image():
     return img
 
 
+def open_app_window(url: str):
+    """Open a page in its own window, without browser tabs or address bar (Edge app mode),
+    falling back to the default browser."""
+    import shutil
+    import subprocess
+    import webbrowser
+    candidates = [shutil.which("msedge")] + [
+        os.path.join(os.environ.get(v, ""), r"Microsoft\Edge\Application\msedge.exe")
+        for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    for exe in candidates:
+        if exe and os.path.isfile(exe):
+            subprocess.Popen([exe, f"--app={url}", "--window-size=1180,820"])
+            return
+    webbrowser.open(url)
+
+
 class SemaApp:
     def __init__(self):
         self.cfg = Config()
@@ -53,6 +69,7 @@ class SemaApp:
         self.player = MiniPlayer(self.root, self.engine)
         self.worker = ThreadPoolExecutor(1, initializer=_init_worker, thread_name_prefix="sema-capture")
         self.icon = None
+        self._server_started = False
 
     # ------------------------------------------------------------------ actions
     def _say(self, text: str, source: str, empty_msg: str):
@@ -101,13 +118,28 @@ class SemaApp:
                 self._bg(lambda: self._say(ocr.read_region(*region), "ocr", "No text found in that area."))
         self.bridge.call(lambda: RegionPicker(self.root, done))
 
+    def learn(self):
+        """Open the learning page on the selected text (or on the map, if nothing is selected)."""
+        def go():
+            text, _ = capture.get_selection()
+            server.LEARN_INBOX["text"] = (text or "").strip()[:50000]
+            self._open_learn()
+        self._bg(go)
+
+    def _open_learn(self):
+        if not self._server_started:
+            server.start(self.engine)
+            self._server_started = True
+        url = f"http://127.0.0.1:{self.cfg['server']['port']}/learn#t={self.cfg['server']['token']}"
+        open_app_window(url)
+
     # ------------------------------------------------------------------ hotkeys
     def register_hotkeys(self):
         import keyboard
         e = self.engine
         actions = {
             "read": self.read, "read_document": self.read_document, "read_hover": self.read_hover,
-            "ocr_region": self.ocr_region, "read_clipboard": self.read_clipboard,
+            "ocr_region": self.ocr_region, "read_clipboard": self.read_clipboard, "learn": self.learn,
             "pause": e.toggle, "stop": e.stop,
             "faster": lambda: e.set_speed(self.cfg["speed"] + 0.1),
             "slower": lambda: e.set_speed(self.cfg["speed"] - 0.1),
@@ -172,6 +204,7 @@ class SemaApp:
             Item(f"Read whole document   {hk['read_document']}", lambda: self.read_document()),
             Item(f"Read area of screen (OCR)   {hk['ocr_region']}", lambda: self.ocr_region()),
             Item(f"Read clipboard   {hk['read_clipboard']}", lambda: self.read_clipboard()),
+            Item(f"Learn Spanish ⇄ English   {hk.get('learn', '')}", lambda: self.learn()),
             Item("Pause / resume", lambda: self.engine.toggle()),
             Item("Stop", lambda: self.engine.stop()),
             Menu.SEPARATOR,
@@ -216,6 +249,7 @@ class SemaApp:
     def run(self):
         if self.cfg["server"]["enabled"]:
             server.start(self.engine)
+            self._server_started = True
         self.register_hotkeys()
         self.build_tray()
         self._warm_natural_voice()

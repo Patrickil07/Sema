@@ -8,15 +8,22 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 
 from aiohttp import web
 
 log = logging.getLogger("sema")
 
+LEARN_PAGE = Path(__file__).parent / "learn" / "web" / "index.html"
+# Text the desktop app hands to the learning page (the selection when Alt+Shift+L was pressed).
+LEARN_INBOX = {"text": ""}
+
 
 def _allowed(request: web.Request, token: str) -> bool:
     origin = request.headers.get("Origin", "")
-    if origin and not origin.startswith(("chrome-extension://", "extension://", "moz-extension://")):
+    own = (f"http://127.0.0.1:{request.url.port}", f"http://localhost:{request.url.port}")
+    if origin and origin not in own and not origin.startswith(
+            ("chrome-extension://", "extension://", "moz-extension://")):
         return False
     return request.headers.get("X-Sema-Token", "") == token
 
@@ -28,7 +35,7 @@ def make_app(engine) -> web.Application:
     async def guard(request, handler):
         if request.method == "OPTIONS":
             return web.Response(status=204)
-        if request.path != "/ping" and not _allowed(request, cfg["server"]["token"]):
+        if request.path not in ("/ping", "/learn") and not _allowed(request, cfg["server"]["token"]):
             return web.json_response({"error": "not paired"}, status=401)
         return await handler(request)
 
@@ -83,10 +90,49 @@ def make_app(engine) -> web.Application:
             cfg.set("voices", voices)
         return web.json_response(engine.status())
 
+    async def learn_page(_):
+        return web.FileResponse(LEARN_PAGE, headers={"Cache-Control": "no-store"})
+
+    async def learn_data(_):
+        from .learn import baseline
+        from .learn.data_everyday import EVERYDAY
+        from .learn.lessons import FAMILIES, THEMES, lessons, links
+        from .learn.rules import ALL_RULES, LESSON_OF
+        text, LEARN_INBOX["text"] = LEARN_INBOX["text"], ""
+        return web.json_response({
+            "lessons": lessons(),
+            "families": [{"id": f, "label": label} for f, label, _ in FAMILIES],
+            "rules": {r.id: {"title": r.title, "tip": r.tip} for r in ALL_RULES.values()},
+            "baseline": {"es": baseline(["es"], "en"), "en": baseline(["en"], "es")},
+            "profile": cfg.get("learning") or {"known": ["es"], "target": "en"},
+            "lessonOf": LESSON_OF,
+            "links": links(),
+            "everyday": EVERYDAY,
+            "themes": [{"id": t, "label": label, "why": why} for t, label, why in THEMES],
+            "inbox": text,
+        })
+
+    async def learn_profile(request):
+        body = await request.json()
+        known = "en" if body.get("known") == "en" else "es"
+        cfg.set("learning", {"known": [known], "target": "es" if known == "en" else "en"})
+        return web.json_response(cfg["learning"])
+
+    async def learn_analyze(request):
+        from .learn import analyze, baseline
+        body = await request.json()
+        result = analyze(str(body.get("text", ""))[:50000], lang=body.get("lang"))
+        prof = cfg.get("learning") or {"known": ["es"], "target": "en"}
+        return web.json_response({**{k: v for k, v in result.items() if k != "tokens"},
+                                  "tokens": [t.to_dict() for t in result["tokens"] if t.kind != "function"],
+                                  "baseline": baseline(prof["known"], prof["target"])})
+
     app = web.Application(middlewares=[guard])
     app.add_routes([web.get("/ping", ping), web.get("/status", status), web.post("/speak", speak),
                     web.post("/control", control), web.get("/voices", voices),
-                    web.post("/settings", settings)])
+                    web.post("/settings", settings), web.post("/learn/analyze", learn_analyze),
+                    web.get("/learn", learn_page), web.get("/learn/data", learn_data),
+                    web.post("/learn/profile", learn_profile)])
     return app
 
 

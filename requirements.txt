@@ -6,6 +6,7 @@ miniaudio>=1.59
 sounddevice>=0.4.6
 Pillow>=10.0
 kokoro-onnx>=0.4      # natural offline voice (model downloads once, ~310 MB)
+wordfreq>=3.1         # learning mode: word lists that let the rules find cognates beyond the built-in list
 
 # Windows desktop integration
 keyboard>=0.13.5; sys_platform == "win32"
