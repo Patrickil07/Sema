@@ -3,3 +3,14 @@
 .sema-toast { position: fixed; z-index: 2147483647; left: 50%; bottom: 80px; transform: translateX(-50%);
   background: #14161c; color: #f2f3f5; padding: 8px 14px; border-radius: 8px;
   font: 13px "Segoe UI", system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+/* learn while you listen: one color per rule family, as on Sema's learning page */
+::highlight(sema-learn-nouns) { text-decoration: underline 2px #1f4fa8; text-underline-offset: 3px; }
+::highlight(sema-learn-adjectives) { text-decoration: underline 2px #8a5aa8; text-underline-offset: 3px; }
+::highlight(sema-learn-verbs) { text-decoration: underline 2px #b4522f; text-underline-offset: 3px; }
+::highlight(sema-learn-adverbs) { text-decoration: underline 2px #d0874a; text-underline-offset: 3px; }
+::highlight(sema-learn-endings) { text-decoration: underline 2px #3a7d6b; text-underline-offset: 3px; }
+::highlight(sema-learn-beginnings) { text-decoration: underline 2px #6d8a2c; text-underline-offset: 3px; }
+::highlight(sema-learn-spelling) { text-decoration: underline 2px #2f7fb4; text-underline-offset: 3px; }
+::highlight(sema-learn-same) { text-decoration: underline 2px #5b6fb8; text-underline-offset: 3px; }
+::highlight(sema-learn-lookalikes) { text-decoration: underline 2px #a8771a; text-underline-offset: 3px; }
+::highlight(sema-learn-false) { text-decoration: underline wavy 1.5px #b3261e; text-underline-offset: 3px; color: #b3261e; }
