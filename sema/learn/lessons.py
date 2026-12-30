@@ -21,6 +21,22 @@ FAMILIES = [
     ("lookalikes", "Look-alikes", "irregular"),
     ("false", "False friends", "false_friends"),
 ]
+# Why the different words are different, by theme (the 65-70% side of the split).
+THEMES = [
+    ("grammar", "Grammar words", "the, of, and, with, but... The glue of every sentence. English kept its Old English "
+     "grammar words and Spanish kept Latin ones, so they almost never match. There are few of them and they repeat "
+     "constantly, so learn them as a set first: they are a big share of any page."),
+    ("actions", "Actions", "Everyday verbs (get, make, take, go, say) are Germanic in English. Their Spanish "
+     "partners (conseguir, hacer, tomar, ir, decir) come from Latin. Formal verbs are the opposite: "
+     "they usually are twins (continue, decide, create)."),
+    ("describing", "Describing words", "Short, common adjectives (good, big, old, new) are Germanic and differ. "
+     "Longer, more formal ones (important, different, possible) are usually twins."),
+    ("people", "People", "Family and everyday people words (mother, son, friend, child) are inherited Germanic words."),
+    ("time", "Time and numbers", "Numbers, days and units of time are among the oldest words in each language, "
+     "so they differ. Most month names are the exception: they are twins."),
+    ("things", "Things and places", "Concrete everyday nouns (house, water, road, money) are Germanic in English. "
+     "Abstract and technical nouns usually are twins."),
+]
 FAMILY_OF = {rid: fid for fid, _, ids in FAMILIES for rid in ids.split()}
 
 

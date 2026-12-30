@@ -95,7 +95,8 @@ def make_app(engine) -> web.Application:
 
     async def learn_data(_):
         from .learn import baseline
-        from .learn.lessons import FAMILIES, lessons, links
+        from .learn.data_everyday import EVERYDAY
+        from .learn.lessons import FAMILIES, THEMES, lessons, links
         from .learn.rules import ALL_RULES, LESSON_OF
         text, LEARN_INBOX["text"] = LEARN_INBOX["text"], ""
         return web.json_response({
@@ -106,6 +107,8 @@ def make_app(engine) -> web.Application:
             "profile": cfg.get("learning") or {"known": ["es"], "target": "en"},
             "lessonOf": LESSON_OF,
             "links": links(),
+            "everyday": EVERYDAY,
+            "themes": [{"id": t, "label": label, "why": why} for t, label, why in THEMES],
             "inbox": text,
         })
 

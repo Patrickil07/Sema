@@ -94,3 +94,17 @@ def test_lessons_and_practice():
     assert check("Nation", "nation") and check("nacion", "nación")
     assert check("attend", "to attend (a class, a meeting)") and check("current", "current, present-day")
     assert not check("", "nation") and not check("notion", "nation")
+
+
+def test_everyday_split():
+    from sema.learn.data_everyday import EVERYDAY
+    from sema.learn.lessons import FAMILY_OF, THEMES
+    assert len(EVERYDAY) == 1000 and len({e[0] for e in EVERYDAY}) == 1000
+    kinds = [e[2] for e in EVERYDAY]
+    share = kinds.count("twin") / 1000
+    assert 0.25 < share < 0.40  # in line with the 34% research figure
+    themes = {t for t, _, _ in THEMES}
+    families = set(FAMILY_OF.values()) | {"same", "lookalikes"}
+    for en, es, kind, group, _ in EVERYDAY:
+        assert es, en
+        assert group in (themes if kind == "diff" else families if kind == "twin" else {"false"}), (en, group)

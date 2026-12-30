@@ -12,7 +12,7 @@
   --bg:#eef1f5; --surface:#ffffff; --ink:#152033; --muted:#566377; --line:#d4dbe5;
   --lapis:#1f4fa8; --gold:#a8771a; --lapis-soft:#dfe7f6; --gold-soft:#f4e9d2; --ok:#2e7d4f; --bad:#b3261e;
   --f-nouns:#1f4fa8; --f-adjectives:#8a5aa8; --f-verbs:#b4522f; --f-adverbs:#d0874a; --f-endings:#3a7d6b;
-  --f-beginnings:#6d8a2c; --f-spelling:#2f7fb4; --f-same:#5b6fb8; --f-lookalikes:#a8771a; --f-false:#9b3557;
+  --f-beginnings:#6d8a2c; --f-spelling:#2f7fb4; --f-same:#5b6fb8; --f-lookalikes:#4f8a99; --f-false:#9b3557;
   --display:"Gloock", Georgia, serif; --body:"Figtree", "Segoe UI", system-ui, sans-serif;
   --mono:"JetBrains Mono", Consolas, ui-monospace, monospace;
 }
@@ -124,6 +124,33 @@ textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:
 .scrub .bar i{flex:var(--n) 1 0;background:color-mix(in srgb,var(--c) 45%,var(--surface));border-right:1px solid var(--surface)}
 .scrub .bar i.on{background:var(--c)}
 .scrub .bar i.done{background:color-mix(in srgb,var(--c) 75%,var(--surface))}
+/* Overlap: the split bar, the 1,000-word grid, drill-down bars */
+.split{display:flex;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.split button{border:0;cursor:zoom-in;color:#fff;font-weight:600;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 14px;min-width:0;white-space:nowrap;overflow:hidden;transition:filter .2s}
+.split button:hover{filter:brightness(1.08)}
+.split b{font-family:var(--display);font-weight:400;font-size:1.7rem;line-height:1}
+.split span{font-size:.78rem;opacity:.9}
+.split .twin{background:var(--lapis)}.split .false{background:var(--f-false);padding:0;align-items:center}.split .diff{background:var(--gold)}
+.grid1k{display:grid;grid-template-columns:repeat(auto-fill,minmax(13px,1fr));gap:3px}
+.grid1k i{aspect-ratio:1;border-radius:2px;cursor:pointer;background:var(--c)}
+.grid1k i.diff{background:color-mix(in srgb,var(--c) 30%,var(--surface))}
+.grid1k i:hover{outline:2px solid var(--ink);outline-offset:1px}
+.grid1k.dim i{opacity:.18}.grid1k.dim i.hl{opacity:1}.grid1k.dim i.hl.diff{background:var(--c)}
+.bars{display:grid;gap:10px}
+.bars button{display:grid;grid-template-columns:minmax(120px,190px) 1fr 70px;gap:12px;align-items:center;border:0;background:none;padding:2px 0;cursor:zoom-in;text-align:left}
+.bars i{height:14px;border-radius:7px;background:var(--c);display:block}
+.bars span:last-child{font:.8rem var(--mono);color:var(--muted);text-align:right}
+/* Letter links: how two words connect, letter by letter */
+.links{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;display:grid;gap:44px;overflow-x:auto}
+.links .row{display:flex;gap:4px;position:relative;z-index:1}
+.links .row b{font:600 1.5rem var(--mono);width:1.6em;height:1.9em;display:grid;place-items:center;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.links .row b.k{background:color-mix(in srgb,var(--lapis) 12%,var(--surface));border-color:color-mix(in srgb,var(--lapis) 45%,var(--line))}
+.links .row b.x{background:var(--gold-soft);border-color:var(--gold);color:var(--gold)}
+.links .row.to b.x{background:var(--lapis-soft);border-color:var(--lapis);color:var(--lapis)}
+.links .row.none b{background:var(--bg);color:var(--muted);border-style:dashed}
+.links svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.links line{stroke:var(--lapis);stroke-width:2.5;stroke-linecap:round;opacity:.8}
+.links .lab{font:.72rem var(--mono);color:var(--muted);margin:-34px 0 -18px}
 .toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.85rem;z-index:20;animation:fade .3s}
 .scrim{position:fixed;inset:0;background:rgb(10 15 25/.45);display:grid;place-items:center;padding:16px;z-index:30;animation:fade .25s}
 .sheet{background:var(--surface);border-radius:20px;max-width:470px;width:100%;padding:22px;box-shadow:0 24px 70px rgb(0 0 0/.35);display:grid;gap:12px;animation:zin .4s cubic-bezier(.2,1.2,.4,1)}
@@ -140,7 +167,8 @@ textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:
   <header>
     <div class="brand">Sema<small>Learn</small></div>
     <nav class="modes" aria-label="Mode">
-      <button data-mode="map" aria-pressed="true">Map</button>
+      <button data-mode="overlap" aria-pressed="true">Overlap</button>
+      <button data-mode="map" aria-pressed="false">Map</button>
       <button data-mode="read" aria-pressed="false">Read</button>
       <button data-mode="practice" aria-pressed="false">Practice</button>
     </nav>
@@ -164,7 +192,7 @@ const plain=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const token=(()=>{const m=location.hash.match(/t=([0-9a-f]+)/);if(m){sessionStorage.semaToken=m[1];history.replaceState(null,"",location.pathname)}return sessionStorage.semaToken||""})();
 const api=(path,body)=>fetch(path,{method:body?"POST":"GET",headers:{"X-Sema-Token":token,"Content-Type":"application/json"},body:body&&JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 
-let D=null, known="es", mode="map", stack=[], soundOn=true;
+let D=null, known="es", mode="overlap", stack=[], soundOn=true;
 const store={get(k,d){try{return JSON.parse(localStorage["semaLearn."+k])??d}catch{return d}},set(k,v){localStorage["semaLearn."+k]=JSON.stringify(v)}};
 let learned=store.get("learned",{});   // "es|en" -> true once answered right
 const famColor=f=>`var(--f-${f})`;
@@ -205,6 +233,7 @@ function setMode(m){
   mode=m;document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===m));
   $("#scrub").hidden=m!=="map";
   if(m==="map"){stack=[];renderMap("fade")}
+  if(m==="overlap"){stack=[];renderOverlap("fade")}
   if(m==="read")renderRead();
   if(m==="practice")renderPractice();
 }
@@ -213,7 +242,7 @@ function crumbs(items){
   $("#crumbs").querySelectorAll("button").forEach(b=>b.onclick=()=>items[b.dataset.i].go());
 }
 function zoomTo(entry){stack.push(entry);entry.render("zin")}
-function zoomOut(){if(stack.length>1){stack.pop();stack[stack.length-1].render("zout")}else if(mode==="map"&&stack.length===1){stack=[];renderMap("zout")}}
+function zoomOut(){if(stack.length>1){stack.pop();stack[stack.length-1].render("zout")}else if(stack.length===1){stack=[];mode==="overlap"?renderOverlap("zout"):mode==="map"&&renderMap("zout")}}
 function mapCrumbs(){
   const items=[{label:`${LANG[known]} → ${LANG[target()]}`,go:()=>{stack=[];renderMap("zout")}}];
   stack.forEach((s,i)=>items.push({label:s.label,go:()=>{stack=stack.slice(0,i+1);s.render("zout")}}));
@@ -287,15 +316,114 @@ function renderWord(w,anim){
   const v=show(`<div class="vhead"><span class="eyebrow">Z2 · Word${l?" · "+esc(l.title):""}</span></div>
     <div class="bigword"><span><span class="lang">${isFF?"Spanish":LANG[known]}</span>${esc(x1)}<mark>${esc(x2)}</mark></span>
       <span class="arrow">${isFF?"means":"→"}</span><span><span class="lang">${isFF?"really":LANG[target()]}</span>${esc(y1)}<mark class="to">${esc(y2)}</mark></span></div>
+    ${linksHTML(isFF?es:x,isFF?(l.looks[es]||en):y,!isFF||true)}
     ${isFF?`<div class="note bad">It looks like the English word <b>${esc(l.looks[es])}</b>, but it means <b>${esc(en)}</b>. Learn it as an exception.</div>`
       :w.note?`<div class="note">${esc(w.note)}</div>`
       :`<div class="note">${rules.length?`The ending <b>${esc(x2||"—")}</b> becomes <b>${esc(y2||"—")}</b>. ${esc((D.rules[rules[0]]||{}).tip||"")}`:l&&l.id==="same"?"Written the same in both languages, apart from the accent.":"Clearly related, but no simple rule links them. Learn this one by sight."}</div>`}
     ${w.guess?'<p class="hint">Found by the spelling rules, so it\'s a strong guess rather than a hand-checked pair.</p>':""}
     <div class="navrow"><button class="btn primary" id="hb">Hear both</button>${rules.map(r=>`<button class="chip" data-r="${r}">${esc((D.rules[r]||{}).title||r)}</button>`).join("")}</div>`,anim);
+  linkAfter(v);
   $("#hb").onclick=()=>isFF?say(`${es}: ${en}.`):sayPair(es,en);
   v.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const L=D.lessons.find(x=>x.id===(D.lessonOf[b.dataset.r]||b.dataset.r));if(L){if(mode!=="map"){mode="map";document.querySelectorAll(".modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode==="map"));$("#scrub").hidden=false}stack=[];zoomTo(ruleEntry(L))}});
   if(mode==="map")mapCrumbs();
   say(isFF?es:x);
+}
+
+/* ---------- letter links: the visual connection between two words ---------- */
+function lcsPairs(a,b){
+  const A=plain(a),B=plain(b),n=A.length,m=B.length,L=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const out=[];let i=0,j=0;while(i<n&&j<m){if(A[i]===B[j]){out.push([i,j]);i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  return out;
+}
+function linksHTML(x,y,related){
+  const pairs=related?lcsPairs(x,y):[],ka=new Set(pairs.map(p=>p[0])),kb=new Set(pairs.map(p=>p[1]));
+  const pct=Math.round(200*pairs.length/(x.length+y.length));
+  const row=(w,keep,cls)=>`<div class="row ${cls}">${[...w].map((ch,i)=>`<b class="${related?(keep.has(i)?"k":"x"):""}" data-i="${i}">${esc(ch)}</b>`).join("")}</div>`;
+  return `<div class="links" data-pairs="${esc(JSON.stringify(pairs))}"><svg></svg>${row(x,ka,"from"+(related?"":" none"))}${row(y,kb,"to"+(related?"":" none"))}
+    <span class="lab">${related?`${pairs.length} letters shared · ${pct}% alike`:"no shared root · nothing to connect"}</span></div>`;
+}
+function drawLinks(root){
+  (root||document).querySelectorAll(".links").forEach(box=>{
+    const pairs=JSON.parse(box.dataset.pairs||"[]"),svg=box.querySelector("svg"),r=box.getBoundingClientRect();
+    const top=box.querySelectorAll(".row")[0].children,bot=box.querySelectorAll(".row")[1].children;
+    svg.innerHTML=pairs.map(([i,j])=>{const a=top[i].getBoundingClientRect(),b=bot[j].getBoundingClientRect();
+      return `<line x1="${a.left+a.width/2-r.left+box.scrollLeft}" y1="${a.bottom-r.top}" x2="${b.left+b.width/2-r.left+box.scrollLeft}" y2="${b.top-r.top}"/>`}).join("");
+  });
+}
+addEventListener("resize",()=>drawLinks());
+// Draw once the zoom animation has settled, since the tiles are scaled while it runs.
+function linkAfter(v){drawLinks(v);v.addEventListener("animationend",()=>drawLinks(v),{once:true});document.fonts&&document.fonts.ready.then(()=>drawLinks(v))}
+
+/* ---------- Overlap: drill into the shared and the different words ---------- */
+const themeOf=id=>(D.themes.find(t=>t.id===id)||{});
+const groupLabel=(kind,g)=>kind==="diff"?themeOf(g).label:kind==="false"?"False friends":famLabel(g);
+const groupColor=(kind,g)=>kind==="diff"?"var(--gold)":kind==="false"?"var(--f-false)":famColor(g);
+function everyday(){return D.everyday.map(([en,es,kind,group,rules],i)=>({rank:i+1,en,es,kind,group,rules:rules?rules.split(","):[]}))}
+function overlapCrumbs(){
+  const items=[{label:"Overlap",go:()=>{stack=[];renderOverlap("zout")}}];
+  stack.forEach((s,i)=>items.push({label:s.label,go:()=>{stack=stack.slice(0,i+1);s.render("zout")}}));
+  crumbs(items);
+}
+function renderOverlap(anim){
+  const W=everyday(),n=W.length,tw=W.filter(w=>w.kind==="twin").length,ff=W.filter(w=>w.kind==="false").length,df=n-tw-ff;
+  const pc=x=>Math.round(100*x/n);
+  const v=show(`<div class="vhead"><span class="eyebrow">Overlap · the ${n.toLocaleString()} most common English words</span>
+    <h2>${pc(tw)}% shared, ${pc(df)}% different</h2>
+    <p>Of the ${n.toLocaleString()} words English speakers use most, ${tw} have a Spanish twin you can recognize and ${df} do not. ${ff} more only look alike. Research on a similar list finds 34% (${esc(D.baseline.es.measures[0]?.source.split(",")[0]||"")}). Tap either side to drill in.</p></div>
+    <div class="split"><button class="twin" style="flex:${tw}" data-k="twin"><b>${pc(tw)}%</b><span>${tw} twins · the bridge</span></button>
+      <button class="false" style="flex:${Math.max(ff,14)}" data-k="false" title="${ff} false friends"><b style="font-size:1rem">${ff}</b></button>
+      <button class="diff" style="flex:${df}" data-k="diff"><b>${pc(df)}%</b><span>${df} different words · to learn as new</span></button></div>
+    <span class="eyebrow">Every word, most common first</span>
+    <p class="hint" style="margin:-12px 0 0">Each square is one word. Colored squares are twins, in the color of their rule family. Pale squares are different words. Red squares are false friends. Point at a square to see it; tap to zoom in.</p>
+    <div class="grid1k" id="g1k">${W.map(w=>`<i class="${w.kind==="diff"?"diff":""}" style="--c:${groupColor(w.kind,w.group)}" data-r="${w.rank}" title="#${w.rank} ${esc(ordered(w.es,w.en).join(" → "))}"></i>`).join("")}</div>`,anim);
+  v.querySelectorAll(".split button").forEach(b=>b.onclick=()=>zoomTo(sideEntry(b.dataset.k)));
+  v.querySelector("#g1k").onclick=e=>{const r=e.target.dataset.r;if(r)zoomTo(everydayWordEntry(W[r-1]))};
+  overlapCrumbs();
+}
+function sideEntry(kind){return{label:kind==="twin"?"Shared":kind==="diff"?"Different":"False friends",render:a=>renderSide(kind,a)}}
+function renderSide(kind,anim){
+  const W=everyday().filter(w=>w.kind===kind);
+  if(kind==="false"){stack.pop();return zoomTo(groupEntry("false","false"))}
+  const groups={};W.forEach(w=>(groups[w.group]=groups[w.group]||[]).push(w));
+  const order=Object.entries(groups).sort((a,b)=>b[1].length-a[1].length),max=order[0][1].length;
+  const twin=kind==="twin";
+  const v=show(`<div class="vhead"><span class="eyebrow">Overlap · ${twin?"Shared words":"Different words"} · ${W.length}</span>
+    <h2>${twin?"Where the bridge comes from":"Why these words are different"}</h2>
+    <p>${twin?"Each twin belongs to the rule family that turns the Spanish word into the English one. Look-alikes are twins with no simple rule. Tap a family to see its words.":"English took its everyday words from Old English and Spanish from Latin, so the most basic words rarely match. They fall into a few groups. Tap one to see its words and their Spanish partners."}</p></div>
+    <div class="bars">${order.map(([g,ws])=>`<button data-g="${g}" style="--c:${groupColor(kind,g)}"><span>${esc(groupLabel(kind,g))}</span><i style="width:${100*ws.length/max}%"></i><span>${ws.length} · ${Math.round(100*ws.length/1000)}%</span></button>`).join("")}</div>
+    <span class="eyebrow">On the grid</span><div class="grid1k dim" id="g1k">${everyday().map(w=>`<i class="${w.kind==="diff"?"diff":""} ${w.kind===kind?"hl":""}" style="--c:${groupColor(w.kind,w.group)}" data-r="${w.rank}" title="#${w.rank} ${esc(ordered(w.es,w.en).join(" → "))}"></i>`).join("")}</div>`,anim);
+  v.querySelectorAll(".bars button").forEach(b=>b.onclick=()=>zoomTo(groupEntry(kind,b.dataset.g)));
+  v.querySelector("#g1k").onclick=e=>{const r=e.target.dataset.r;if(r)zoomTo(everydayWordEntry(everyday()[r-1]))};
+  overlapCrumbs();
+}
+function groupEntry(kind,g){return{label:groupLabel(kind,g),render:a=>renderGroup(kind,g,a)}}
+function renderGroup(kind,g,anim){
+  const W=everyday().filter(w=>w.kind===kind&&w.group===g),c=groupColor(kind,g);
+  const L=kind==="twin"?D.lessons.filter(l=>l.family===g):[];
+  const why=kind==="diff"?themeOf(g).why:kind==="false"?"They look like a bridge and are not. Learn them as exceptions.":g==="lookalikes"?"Clearly related, but no single spelling rule links them. Your eye still recognizes them.":g==="same"?"Written the same in both languages, apart from accents.":`Rules in this family: ${L.map(l=>l.title).join(", ")}.`;
+  const v=show(`<div class="vhead"><span class="eyebrow">Overlap · ${kind==="twin"?"Shared":kind==="diff"?"Different":"Look-alikes"} · ${W.length} words</span><h2>${esc(groupLabel(kind,g))}</h2><p>${esc(why)}</p></div>
+    ${W[0]?linksHTML(...ordered(W[0].es,W[0].en).map(s=>s),kind==="twin"):""}
+    <div class="navrow"><button class="btn primary" id="hear">Hear the first ten</button></div>
+    <div class="pairs">${W.map((w,k)=>{const [a,b]=kind==="false"?[w.en,w.es]:ordered(w.es,w.en);return `<button class="pair done" style="--c:${c}" data-k="${k}"><span class="hint" style="font-family:var(--mono)">#${w.rank}</span><span class="a">${esc(a)}</span><span class="ar">${kind==="false"?"is really":"→"}</span><span class="b">${esc(b)}</span></button>`}).join("")}</div>`,anim);
+  v.querySelectorAll(".pair").forEach(el=>el.onclick=()=>zoomTo(everydayWordEntry(W[+el.dataset.k])));
+  $("#hear").onclick=()=>say(W.slice(0,10).map(w=>ordered(w.es,w.en).join(". ")+".").join(" "));
+  linkAfter(v);overlapCrumbs();
+}
+function everydayWordEntry(w){return{label:w.en,render:a=>renderEveryday(w,a)}}
+function renderEveryday(w,anim){
+  const twin=w.kind==="twin",[x,y]=w.kind==="false"?[w.en,w.es]:ordered(w.es,w.en);
+  const rules=w.kind==="twin"?w.rules:[];
+  const note=w.kind==="diff"?`<div class="note"><b>Different word.</b> ${esc(themeOf(w.group).why)}</div>`
+    :w.kind==="false"?`<div class="note bad">English <b>${esc(w.en)}</b> looks like Spanish <b>${esc(w.rules[0]||"")}</b>, but in Spanish you say <b>${esc(w.es)}</b>.</div>`
+    :`<div class="note"><b>Twin.</b> ${rules.length?`Linked by ${rules.map(r=>esc((D.rules[r]||{}).title||r)).join(" and ")}. ${esc((D.rules[rules[0]]||{}).tip||"")}`:w.group==="same"?"The same word in both languages.":"Related words with no simple rule: your eye still recognizes them."}</div>`;
+  const v=show(`<div class="vhead"><span class="eyebrow">Overlap · word #${w.rank} of ${D.everyday.length} · ${esc(groupLabel(w.kind,w.group))}</span></div>
+    <div class="bigword"><span><span class="lang">${w.kind==="false"?"English":LANG[known]}</span>${esc(x)}</span><span class="arrow">${twin?"→":"≠"}</span><span><span class="lang">${w.kind==="false"?"in Spanish":LANG[target()]}</span>${esc(y)}</span></div>
+    ${linksHTML(x.split(",")[0].trim(),y.split(",")[0].trim(),twin)}${note}
+    <div class="navrow"><button class="btn primary" id="hb">Hear both</button>${rules.map(r=>`<button class="chip" data-r="${r}">${esc((D.rules[r]||{}).title||r)}</button>`).join("")}</div>`,anim);
+  $("#hb").onclick=()=>say(`${x}. ${y}.`);
+  v.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const L=D.lessons.find(l=>l.id===b.dataset.r);if(L){setMode("map");zoomTo(ruleEntry(L))}});
+  linkAfter(v);overlapCrumbs();say(x);
 }
 
 /* ---------- scrubber ---------- */
@@ -423,7 +551,7 @@ function setDir(){
   $("#dir").textContent=known==="es"?"Español → English":"English → Español";
   $("#dir").title=known==="es"?"You know Spanish and are learning English. Click to switch.":"You know English and are learning Spanish. Click to switch.";
 }
-$("#dir").onclick=()=>{known=target();setDir();api("/learn/profile",{known}).catch(()=>{});stack=[];setMode(mode==="read"?"read":"map")};
+$("#dir").onclick=()=>{known=target();setDir();api("/learn/profile",{known}).catch(()=>{});stack=[];setMode(mode==="practice"?"map":mode)};
 $("#sound").onclick=()=>{soundOn=!soundOn;$("#sound").textContent=soundOn?"Sound on":"Sound off";$("#sound").setAttribute("aria-pressed",soundOn)};
 $("#planChip").onclick=planSheet;
 document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
@@ -437,7 +565,7 @@ api("/learn/data").then(d=>{
   D.lessonOf=Object.assign(Object.fromEntries(D.lessons.map(l=>[l.id,l.id])),d.lessonOf);
   setDir();buildScrub();updatePlanChip();
   if(d.inbox){lastText=d.inbox;store.set("text",lastText);mode="read";document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode==="read"));$("#scrub").hidden=true;analyzeText()}
-  else setMode("map");
+  else setMode("overlap");
   if(!store.get("plan",null))setTimeout(planSheet,400);
 }).catch(()=>show(`<div class="vhead"><span class="eyebrow">Sema · Learn</span><h2>Open this from Sema</h2><p>Press Alt+Shift+L, or choose Learn Spanish ⇄ English in the Sema tray menu. The learning page needs the Sema app running on this PC.</p></div>`));
 </script>
