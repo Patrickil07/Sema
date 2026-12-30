@@ -31,6 +31,7 @@ On two test paragraphs (the same news text in each language) about half of the c
 
 In the desktop app: **Alt+Shift+L** on a selection, or the tray menu, opens the learning page (`sema/learn/web/index.html`) in an Edge app window. Sema's local server serves the page at `http://127.0.0.1:51789/learn`, and the pairing code is passed in the address. The page uses Selah's design language: Gloock, Figtree and JetBrains Mono fonts, lapis and gold accents, one color per family, mono breadcrumbs and eyebrows.
 
+- **Overlap (default):** the 1,000 most common English words (`data_everyday.py`, wordfreq ranking with inflections folded, then sorted by hand) split into 300 twins, 9 false friends and 691 different words. The split bar and a 1,000-square grid drill into the shared side (by rule family) and the different side (by theme: grammar words, actions, describing words, people, time and numbers, things and places, each with why it differs), down to one word drawn letter by letter with lines between shared letters.
 - **Map, zoom level Z0:** every rule as a card, grouped by family, with one square per word. The strip at the bottom covers every rule; drag across it to fly from rule to rule.
 - **Rule, Z1:** the rule with an animated example, progress, its words, and "most connected rules", meaning rules that often work together on one word.
 - **Word, Z2:** the pair at display size with the changing part highlighted, the rule's explanation, and "Hear both".
