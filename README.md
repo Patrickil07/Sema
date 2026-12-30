@@ -89,6 +89,17 @@ To use it:
 
 When the desktop app is running and paired, the extension uses its voices and text preparation. Otherwise it uses the best voice in the browser; in Edge, that includes Microsoft's free natural voices.
 
+## Learning mode: Spanish ⇄ English
+
+Sema can also teach English to Spanish speakers, or Spanish to English speakers, through the words you already know. About 34% of everyday English words and about 75% of academic English words have a Spanish cognate (Lubliner & Hiebert, 2011), so instead of flashcards, Sema teaches the spelling rules that turn one into the other: *-ción → -tion*, *-dad → -ty*, *-mente → -ly*, *es- + consonant → s-*, *f → ph* and about 40 more.
+
+- Select text in Spanish or English anywhere and press **Alt+Shift+L**, or choose **Learn Spanish ⇄ English** in the tray menu.
+- **Bridges in this text** colors every word you can already recognize in green and every false friend in red (*embarazada* is "pregnant", not "embarrassed"). Click a word to see the rule that links it and hear both words.
+- **Rules** lists each rule with its words, the most useful first.
+- **Practice** quizzes you on one rule at a time.
+
+Choose which language you know and which you are learning at the top of the window. 253 hand-checked cognate pairs and 51 false friends are built in; with the `wordfreq` package (installed by `setup.bat`) the rules also find cognates outside that list, and Sema marks those as strong guesses.
+
 ## Privacy
 
 Text goes only to the voice service you choose. The free Microsoft voices use the same online service as Edge's "Read aloud", and Piper and Windows voices never leave your PC. The browser bridge listens only on `127.0.0.1`, needs the pairing code, and refuses requests from websites.

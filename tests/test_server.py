@@ -37,3 +37,14 @@ async def test_bridge_requires_token_and_extension_origin(aiohttp_client, tmp_pa
     assert eng.calls[0][2]["segments"] == [{"id": "a", "text": "Hello.", "pause_after_ms": 0}]
     r = await client.post("/control", json={"action": "next"}, headers={"X-Sema-Token": tok})
     assert r.status == 200 and eng.calls[-1] == ("skip", 1)
+
+
+async def test_learn_endpoint(aiohttp_client, tmp_path):
+    cfg = Config(tmp_path / "c.json")
+    client = await aiohttp_client(make_app(StubEngine(cfg)))
+    tok = cfg["server"]["token"]
+    assert (await client.post("/learn/analyze", json={"text": "hola"})).status == 401
+    r = await client.post("/learn/analyze", json={"text": "La nación y la universidad."}, headers={"X-Sema-Token": tok})
+    data = await r.json()
+    assert r.status == 200 and data["lang"] == "es" and data["baseline"]["bridge"] == "es"
+    assert any(t["other"] == "nation" for t in data["tokens"])

@@ -83,10 +83,19 @@ def make_app(engine) -> web.Application:
             cfg.set("voices", voices)
         return web.json_response(engine.status())
 
+    async def learn_analyze(request):
+        from .learn import analyze, baseline
+        body = await request.json()
+        result = analyze(str(body.get("text", ""))[:50000], lang=body.get("lang"))
+        prof = cfg.get("learning") or {"known": ["es"], "target": "en"}
+        return web.json_response({**{k: v for k, v in result.items() if k != "tokens"},
+                                  "tokens": [t.to_dict() for t in result["tokens"] if t.kind != "function"],
+                                  "baseline": baseline(prof["known"], prof["target"])})
+
     app = web.Application(middlewares=[guard])
     app.add_routes([web.get("/ping", ping), web.get("/status", status), web.post("/speak", speak),
                     web.post("/control", control), web.get("/voices", voices),
-                    web.post("/settings", settings)])
+                    web.post("/settings", settings), web.post("/learn/analyze", learn_analyze)])
     return app
 
 

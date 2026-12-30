@@ -1,28 +1,38 @@
-# Sema: Language-Learning Mode (design note)
+# Sema: Language-Learning Mode
 
-Status: **spec capture only, nothing built.** Scope is Engine 1 only (Patrick, 2026-10-19).
+Status: **first version built, Spanish ⇄ English only** (2026-12-30). Scope is Engine 1 only (Patrick, 2026-10-19).
 
 ## Concept
 
-Sema's second function teaches a new language by leveraging its similarity to a language the user already knows. It relies on the linguistic principle of **intercomprehension**: instead of teaching the target language from scratch, the app acts as a cognitive bridge, mapping the structural, phonetic and vocabulary overlaps between the user's **baseline language** (e.g. Spanish) and their **target language** (e.g. French), in either direction.
+Sema's second function teaches a new language by leveraging its similarity to a language the user already knows (**intercomprehension**). Instead of teaching the target language from scratch, the app maps the overlaps between the user's **baseline language** and **target language**, in either direction, and teaches **the rules of divergence** rather than individual words.
 
-The app bypasses traditional flashcard memorization by teaching **the rules of divergence** rather than individual words.
+## Engine 1: the Lexical Distance Matrix (`sema/learn/matrix.py`)
 
-## Core architecture
+The user picks the language they know and the one they are learning. The matrix returns the head start, with its source:
 
-The original pitch mentioned four engines; Patrick chose to keep only the first.
+| Pair | Figure | Source |
+|---|---|---|
+| Spanish → English | 34% of everyday English words (General Service List, 772 words) and ~75% of academic words (Academic Word List, 426 words) have a Spanish cognate | Lubliner & Hiebert (2011), *Bilingual Research Journal* 34:76-93 |
+| Spanish - Portuguese / Italian / French | 89% / 82% / 75% lexical similarity | Ethnologue, via Wikipedia "Lexical similarity" |
+| English - German / French / Portuguese | 60% / 27% / 20% | Ethnologue, same table |
 
-### Engine 1: The Lexical Distance Matrix
+Ethnologue publishes no English-Spanish figure, so Spanish-English uses the cognate counts above instead. The 82% figure in the original pitch is Spanish-Italian, not Spanish-French. Only Spanish ⇄ English has rules and word data; the other pairs show the figure only.
 
-- At onboarding, the user enters their **native language** and any **acquired languages**.
-- The app calculates the **lexical distance** (the percentage of shared vocabulary and grammar) between each known language and the target language.
-- Example from the spec: a user who knows Spanish and wants to learn French (or vice versa) gets an **82% lexical similarity baseline**. The algorithm then assumes the user already has passive knowledge of thousands of words.
+## The similarity map (`sema/learn/rules.py`, `data_es_en.py`)
 
-Open questions for later (not decisions):
-- Source of the similarity figures. Published estimates vary by method; Ethnologue-style lexical similarity puts Spanish–French nearer 75% and Spanish–Italian around 82%, so the table and its source should be pinned down before build.
-- Whether the baseline uses the single closest known language or combines several (e.g. Spanish + Italian toward French).
-- Whether "grammar" overlap is a separate score from vocabulary or folded into one number.
+- **About 45 rules of divergence**: endings (-ción → -tion, -dad → -ty, -mente → -ly, -oso → -ous, -ario → -ary, -ico → -ic/-ical, -ivo → -ive, -izar → -ize, -ar → -ate, ...), beginnings (es- + consonant → s-, des- → dis-), and spellings (f → ph, t → th, i → y, c → ch, cu → qu, single → double letters, inm- → imm-, accents).
+- **253 hand-checked cognate pairs**; the rules explain 226 of them (89%). The other 27 (ciudad → city, calidad → quality) are taught as "look-alikes to memorize".
+- **51 false friends** with their real meaning.
+- With the optional `wordfreq` lists (40,000 words per language) the rules also find cognates outside the curated list. Guards stop loanwords, names and chance look-alikes: the match must change spelling by a real rule, and both words must be about equally common in their languages.
 
-## Relationship to the reader
+On two test paragraphs (the same news text in each language) about half of the content words are bridges: 56% of the Spanish one and 47% of the English one.
 
-Not yet specified. The existing reader (voices, normalize/context pipeline, browser extension) is owned by the "Sema screen reader app" thread and is not touched by this work.
+## Where it lives
+
+In the desktop app: **Alt+Shift+L** on a selection, or the tray menu, opens the Learn window (`sema/learn_ui.py`) with three tabs: *Bridges in this text*, *Rules*, *Practice*. Words and examples are spoken with the current Sema voice. The browser bridge has `POST /learn/analyze` so the extension can show bridges on web pages later.
+
+## Not done yet
+
+- Verb forms are matched only in the infinitive and past participle (explican, aumenta are missed).
+- Not yet run on Windows; the logic is covered by `tests/test_learn.py`.
+- Open: combine several known languages (Spanish + Italian toward French) and score grammar separately.

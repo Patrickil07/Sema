@@ -101,13 +101,24 @@ class SemaApp:
                 self._bg(lambda: self._say(ocr.read_region(*region), "ocr", "No text found in that area."))
         self.bridge.call(lambda: RegionPicker(self.root, done))
 
+    def learn(self):
+        """Open the learning mode on the selected text (or empty, to paste into)."""
+        def go():
+            text, _ = capture.get_selection()
+            self.bridge.call(lambda: self._open_learn(text or ""))
+        self._bg(go)
+
+    def _open_learn(self, text: str):
+        from .learn_ui import LearnWindow
+        LearnWindow(self.root, self.engine, text)
+
     # ------------------------------------------------------------------ hotkeys
     def register_hotkeys(self):
         import keyboard
         e = self.engine
         actions = {
             "read": self.read, "read_document": self.read_document, "read_hover": self.read_hover,
-            "ocr_region": self.ocr_region, "read_clipboard": self.read_clipboard,
+            "ocr_region": self.ocr_region, "read_clipboard": self.read_clipboard, "learn": self.learn,
             "pause": e.toggle, "stop": e.stop,
             "faster": lambda: e.set_speed(self.cfg["speed"] + 0.1),
             "slower": lambda: e.set_speed(self.cfg["speed"] - 0.1),
@@ -172,6 +183,7 @@ class SemaApp:
             Item(f"Read whole document   {hk['read_document']}", lambda: self.read_document()),
             Item(f"Read area of screen (OCR)   {hk['ocr_region']}", lambda: self.ocr_region()),
             Item(f"Read clipboard   {hk['read_clipboard']}", lambda: self.read_clipboard()),
+            Item(f"Learn Spanish ⇄ English   {hk.get('learn', '')}", lambda: self.learn()),
             Item("Pause / resume", lambda: self.engine.toggle()),
             Item("Stop", lambda: self.engine.stop()),
             Menu.SEPARATOR,
