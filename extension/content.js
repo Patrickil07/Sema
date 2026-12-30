@@ -80,6 +80,8 @@
         text += piece;
       }
       const isHeading = /^H[1-6]$/.test(b.block.tagName);
+      // the page's language (lang="es") lets the app pick a Spanish voice for Spanish text
+      const lang = ((b.block.closest("[lang]") || document.documentElement).lang || "").slice(0, 2).toLowerCase();
       // numbered list items are announced ("3. Double-click setup.bat") like a person reading steps
       const ol = b.block.tagName === "LI" && b.block.parentElement?.tagName === "OL" ? b.block.parentElement : null;
       let prefix = ol ? `${[...ol.children].indexOf(b.block) + (ol.start || 1)}. ` : "";
@@ -91,7 +93,7 @@
         const spoken = prefix + s.text.replace(/\s+/g, " ").trim();
         prefix = "";
         if (!/[\p{L}\p{N}]/u.test(spoken)) continue;
-        segments.push({ id: "s" + segments.length, text: spoken, range, pause_after_ms: 0 });
+        segments.push({ id: "s" + segments.length, text: spoken, range, pause_after_ms: 0, lang });
       }
       if (segments.length) segments[segments.length - 1].pause_after_ms = isHeading ? 450 : 300;
     }
@@ -414,7 +416,8 @@
     state.mode = eng.desktop ? "desktop" : "browser";
     ui.show();
     if (state.mode === "desktop") {
-      const r = await send({ type: "speak", segments: segs.slice(startIndex).map(({ id, text, pause_after_ms }) => ({ id, text, pause_after_ms })) });
+      const r = await send({ type: "speak", segments: segs.slice(startIndex).map(({ id, text, pause_after_ms, lang }) =>
+        ({ id, text, pause_after_ms, ...(lang === "es" || lang === "en" ? { lang } : {}) })) });
       if (r.error) { state.mode = "browser"; toast("Sema app not reachable (" + r.error + "), using browser voice"); }
       else { state.playing = true; pollDesktop(); ui.update(); return; }
     }
