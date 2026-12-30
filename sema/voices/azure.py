@@ -31,6 +31,11 @@ class AzureBackend(Backend):
     def available(self):
         return (True, "") if self.key else (False, "Add your Azure Speech key and region in settings")
 
+    language_voices = {"es": "es-MX-DaliaNeural", "en": "en-US-AvaMultilingualNeural"}
+
+    def voice_language(self, voice):
+        return "" if "Multilingual" in voice else super().voice_language(voice)
+
     def default_voice(self):
         return "en-US-AvaMultilingualNeural"
 

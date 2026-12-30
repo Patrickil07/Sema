@@ -16,6 +16,13 @@ class EdgeBackend(Backend):
             return False, "pip install edge-tts"
         return True, ""
 
+    # A multilingual voice guesses the language per sentence and often reads a lone
+    # Spanish word with an English accent, so single words get a native voice.
+    language_voices = {"es": "es-MX-DaliaNeural", "en": "en-US-AvaMultilingualNeural"}
+
+    def voice_language(self, voice):
+        return "" if "Multilingual" in voice else super().voice_language(voice)
+
     def default_voice(self):
         return "en-US-AvaMultilingualNeural"
 

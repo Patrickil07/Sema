@@ -203,14 +203,26 @@ const key=(es,en)=>plain(es)+"|"+plain(en);
 const isDone=(es,en)=>!!learned[key(es,en)];
 const ordered=(es,en)=>known==="es"?[es,en]:[en,es];
 
-/* ---------- speech: Sema's own voice through the app, else the browser's ---------- */
-function say(text,lang){
-  if(!soundOn||!text)return;
-  api("/speak",{text,source:"learn"}).catch(()=>{
-    const u=new SpeechSynthesisUtterance(text);u.lang=lang==="es"?"es-ES":"en-US";speechSynthesis.cancel();speechSynthesis.speak(u);
-  });
+/* ---------- speech: every word in a voice of its own language. Sema's natural voices
+   through the app; the browser's best voice for that language if the app isn't there. ---------- */
+function speak(parts){
+  parts=parts.filter(p=>p[0]&&String(p[0]).trim());
+  if(!soundOn||!parts.length)return;
+  api("/speak",{source:"learn",segments:parts.map(([text,lang],i)=>({id:i,text:String(text),lang,pause_after_ms:300}))}).catch(()=>browserSay(parts));
 }
-function sayPair(es,en){say(known==="es"?`${es}. ${en}.`:`${en}. ${es}.`)}
+function bestVoice(lang){
+  if(!window.speechSynthesis)return null;
+  const rank=v=>(/natural|neural|online|premium|enhanced/i.test(v.name)?0:/google/i.test(v.name)?1:2);
+  return speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith(lang)).sort((a,b)=>rank(a)-rank(b))[0]||null;
+}
+function browserSay(parts){
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  for(const [t,l] of parts){const u=new SpeechSynthesisUtterance(t);u.lang=l==="es"?"es-ES":"en-US";const v=bestVoice(l);if(v)u.voice=v;speechSynthesis.speak(u)}
+}
+const say=(text,lang)=>speak([[text,lang||"en"]]);
+const pairParts=(es,en)=>known==="es"?[[es,"es"],[en,"en"]]:[[en,"en"],[es,"es"]];
+function sayPair(es,en){speak(pairParts(es,en))}
 
 /* ---------- the part of each word that changes, highlighted like Selah's original-word view ---------- */
 function split(a,b){
@@ -294,7 +306,7 @@ function renderRule(l,anim){
   v.querySelectorAll(".pair").forEach(el=>el.onclick=()=>zoomTo(wordEntry(l,+el.dataset.k)));
   v.querySelectorAll(".conn button").forEach(el=>el.onclick=()=>{stack.pop();zoomTo(ruleEntry(D.lessons.find(x=>x.id===el.dataset.id)))});
   $("#prac").onclick=()=>{setMode("practice");startQuiz(l)};
-  $("#hear").onclick=()=>say(l.pairs.slice(0,4).map(([es,en])=>isFF?`${es}: ${en}.`:ordered(es,en).join(". ")+".").join(" "));
+  $("#hear").onclick=()=>speak(l.pairs.slice(0,4).flatMap(([es,en])=>isFF?[[es,"es"],[en,"en"]]:pairParts(es,en)));
   $("#nx").onclick=()=>{stack.pop();zoomTo(ruleEntry(next))};
   mapCrumbs();paintScrub(l.id);
 }
@@ -323,10 +335,10 @@ function renderWord(w,anim){
     ${w.guess?'<p class="hint">Found by the spelling rules, so it\'s a strong guess rather than a hand-checked pair.</p>':""}
     <div class="navrow"><button class="btn primary" id="hb">Hear both</button>${rules.map(r=>`<button class="chip" data-r="${r}">${esc((D.rules[r]||{}).title||r)}</button>`).join("")}</div>`,anim);
   linkAfter(v);
-  $("#hb").onclick=()=>isFF?say(`${es}: ${en}.`):sayPair(es,en);
+  $("#hb").onclick=()=>isFF?speak([[es,"es"],[en,"en"]]):sayPair(es,en);
   v.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const L=D.lessons.find(x=>x.id===(D.lessonOf[b.dataset.r]||b.dataset.r));if(L){if(mode!=="map"){mode="map";document.querySelectorAll(".modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode==="map"));$("#scrub").hidden=false}stack=[];zoomTo(ruleEntry(L))}});
   if(mode==="map")mapCrumbs();
-  say(isFF?es:x);
+  say(isFF?es:x,isFF?"es":known);
 }
 
 /* ---------- letter links: the visual connection between two words ---------- */
@@ -407,7 +419,7 @@ function renderGroup(kind,g,anim){
     <div class="navrow"><button class="btn primary" id="hear">Hear the first ten</button></div>
     <div class="pairs">${W.map((w,k)=>{const [a,b]=kind==="false"?[w.en,w.es]:ordered(w.es,w.en);return `<button class="pair done" style="--c:${c}" data-k="${k}"><span class="hint" style="font-family:var(--mono)">#${w.rank}</span><span class="a">${esc(a)}</span><span class="ar">${kind==="false"?"is really":"→"}</span><span class="b">${esc(b)}</span></button>`}).join("")}</div>`,anim);
   v.querySelectorAll(".pair").forEach(el=>el.onclick=()=>zoomTo(everydayWordEntry(W[+el.dataset.k])));
-  $("#hear").onclick=()=>say(W.slice(0,10).map(w=>ordered(w.es,w.en).join(". ")+".").join(" "));
+  $("#hear").onclick=()=>speak(W.slice(0,10).flatMap(w=>w.kind==="false"?[[w.en,"en"],[w.es,"es"]]:pairParts(w.es,w.en)));
   linkAfter(v);overlapCrumbs();
 }
 function everydayWordEntry(w){return{label:w.en,render:a=>renderEveryday(w,a)}}
@@ -421,9 +433,10 @@ function renderEveryday(w,anim){
     <div class="bigword"><span><span class="lang">${w.kind==="false"?"English":LANG[known]}</span>${esc(x)}</span><span class="arrow">${twin?"→":"≠"}</span><span><span class="lang">${w.kind==="false"?"in Spanish":LANG[target()]}</span>${esc(y)}</span></div>
     ${linksHTML(x.split(",")[0].trim(),y.split(",")[0].trim(),twin)}${note}
     <div class="navrow"><button class="btn primary" id="hb">Hear both</button>${rules.map(r=>`<button class="chip" data-r="${r}">${esc((D.rules[r]||{}).title||r)}</button>`).join("")}</div>`,anim);
-  $("#hb").onclick=()=>say(`${x}. ${y}.`);
+  const [lx,ly]=w.kind==="false"?["en","es"]:[known,target()];
+  $("#hb").onclick=()=>speak([[x,lx],[y,ly]]);
   v.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const L=D.lessons.find(l=>l.id===b.dataset.r);if(L){setMode("map");zoomTo(ruleEntry(L))}});
-  linkAfter(v);overlapCrumbs();say(x);
+  linkAfter(v);overlapCrumbs();say(x,lx);
 }
 
 /* ---------- scrubber ---------- */
@@ -466,7 +479,7 @@ function renderRead(result){
     renderWord({es,en,rules:rids,guess:t.source==="rules",note:t.note},"zin");
     crumbs([{label:"Read",go:()=>renderRead(result)},{label:t.word,go:()=>{}}]);
   });
-  $("#aloud").onclick=()=>say(lastText);
+  $("#aloud").onclick=()=>say(lastText,result.lang);
   $("#edit").onclick=()=>renderRead();
 }
 function analyzeText(){
@@ -514,10 +527,10 @@ function startQuiz(l){
       const ok=!!g&&(opts.includes(g)||opts.includes(g.replace(/^to /,"")));
       res[i]=ok;answered=true;document.querySelectorAll(".dots i")[i].className=ok?"ok":"no";if(ok)learned[key(it.es,it.en)]=true;store.set("learned",learned);
       $("#fb").className="fb "+(ok?"ok":"no");$("#fb").textContent=(ok?"✓ Right: ":"✗ It's ")+it.a;
-      $("#chk").textContent="Next";say(it.a.split(/[,(]/)[0]);
+      $("#chk").textContent="Next";say(it.a.split(/[,(]/)[0].trim(),isFF?"en":target());
     };
     $("#chk").onclick=check;inp.onkeydown=e=>{if(e.key==="Enter")check()};
-    $("#hp").onclick=()=>say(it.p);
+    $("#hp").onclick=()=>say(it.p,isFF?"es":known);
   };
   const finish=()=>{
     const score=res.filter(Boolean).length;

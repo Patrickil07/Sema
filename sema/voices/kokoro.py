@@ -37,8 +37,13 @@ class KokoroBackend(Backend):
             return False, "pip install kokoro-onnx"
         return True, ""
 
+    language_voices = {"es": "ef_dora", "en": "af_heart"}
+
     def default_voice(self):
         return "af_heart"
+
+    def voice_language(self, voice):
+        return {"a": "en", "b": "en", "e": "es", "f": "fr", "i": "it", "p": "pt"}.get(voice[:1], "")
 
     def curated_voices(self):
         return [
@@ -52,6 +57,7 @@ class KokoroBackend(Backend):
             Voice("bm_fable", "Fable (UK, storyteller)", "en-GB", "Male"),
             Voice("ff_siwis", "Siwis (French)", "fr-FR", "Female"),
             Voice("ef_dora", "Dora (Spanish)", "es-ES", "Female"),
+            Voice("em_alex", "Alex (Spanish)", "es-ES", "Male"),
         ]
 
     def _paths(self) -> tuple[Path, Path]:

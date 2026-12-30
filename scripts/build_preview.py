@@ -1,5 +1,7 @@
-"""Build a single-file browser preview of the learning page (no Sema app needed).
-Read mode in the preview uses only the built-in word lists. Output: dist/learn-preview.html"""
+"""Build a browser preview of the learning page (no Sema app needed).
+Read mode in the preview uses only the built-in word lists. Output: dist/learn-preview/index.html.
+Run scripts/preview_audio.py first to give it natural voices (dist/learn-preview/audio/);
+without them the preview falls back to the browser's own voices."""
 import sys, json, asyncio
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,9 +52,10 @@ api=(path,body)=>path==="/learn/data"?Promise.resolve(JSON.parse(JSON.stringify(
 """ % (json.dumps(data, ensure_ascii=False), json.dumps(stop, ensure_ascii=False))
 src = src.replace("const api=(path,body)=>", "let api=(path,body)=>")
 src = src.replace("/* ---------- speech:", shim + "\n/* ---------- speech:", 1)
+src = src.replace("/* ---------- the part of each word", '\n/* ---------- Preview only: natural voices pre-made with Kokoro (Spanish words in a Spanish\n   voice, English words in an English one), loaded from audio/*.js. Anything not pre-made,\n   such as pasted text, falls back to the browser\'s best voice for that language. ---------- */\nconst AUDIO_SHARDS=8,AUD={},shardLoads={};\nlet playToken=0,curAudio=null;\nwindow.semaAudio=(id,clips)=>Object.assign(AUD,clips);\nconst audKey=(t,l)=>l+"|"+String(t).trim().toLowerCase();\nfunction shardOf(k){let h=0;for(const c of k)h=(Math.imul(h,31)+c.codePointAt(0))>>>0;return h%AUDIO_SHARDS}\nfunction loadShard(id){\n  return shardLoads[id]||(shardLoads[id]=new Promise(done=>{const s=document.createElement("script");s.src="audio/"+id+".js";s.onload=s.onerror=()=>done();document.head.appendChild(s)}));\n}\nfunction playClip(b64,tok){return new Promise(done=>{if(tok!==playToken)return done();const a=new Audio("data:audio/mpeg;base64,"+b64);curAudio=a;a.onended=a.onerror=()=>setTimeout(done,280);a.play().catch(()=>done())})}\nfunction sayOne(t,l,tok){return new Promise(done=>{if(tok!==playToken||!window.speechSynthesis)return done();const u=new SpeechSynthesisUtterance(t);u.lang=l==="es"?"es-ES":"en-US";const v=bestVoice(l);if(v)u.voice=v;u.onend=u.onerror=()=>done();speechSynthesis.speak(u)})}\nspeak=async function(parts){\n  parts=parts.filter(p=>p[0]&&String(p[0]).trim());\n  if(!soundOn||!parts.length)return;\n  const tok=++playToken;if(curAudio){curAudio.pause();curAudio=null}if(window.speechSynthesis)speechSynthesis.cancel();\n  const keys=parts.map(([t,l])=>audKey(t,l));\n  await Promise.all([...new Set(keys.map(k=>k.slice(0,2)+"-"+shardOf(k)))].map(loadShard));\n  for(let i=0;i<parts.length;i++){if(tok!==playToken)return;await (AUD[keys[i]]?playClip(AUD[keys[i]],tok):sayOne(parts[i][0],parts[i][1],tok))}\n};\nsetTimeout(()=>{let p=Promise.resolve();for(const l of ["es","en"])for(let n=0;n<AUDIO_SHARDS;n++)p=p.then(()=>loadShard(l+"-"+n))},1200);\n' + "\n/* ---------- the part of each word", 1)
 src = src.replace("<title>Sema · Learn</title>", '<title>Sema · Learn (preview)</title>\n<meta name="claude:search" content="A preview of the Sema learning app for Spanish and English speakers. It shows how many common words the two languages share, lets you drill into shared and different words, draws each word pair letter by letter, and has a rule map, a reading view and a practice quiz. It looks like a zoomable reference app with serif titles and colored word grids.">')
 src = src.replace('<div class="brand">Sema<small>Learn</small></div>', '<div class="brand">Sema<small>Learn · preview</small></div>')
 src = src.replace('let lastText=store.get("text","");', 'let lastText=store.get("text","La educación es la herramienta más importante para transformar la sociedad. Los estudiantes de la universidad estudian historia, biología y filosofía con mucha curiosidad. El presidente anunció una nueva política económica, pero muchas personas están preocupadas por la inflación. Mi hermana está embarazada y actualmente trabaja en una librería.");')
-out = ROOT / "dist" / "learn-preview.html"; out.parent.mkdir(exist_ok=True)
+out = ROOT / "dist" / "learn-preview" / "index.html"; out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(src, encoding="utf-8")
 print(len(src))
