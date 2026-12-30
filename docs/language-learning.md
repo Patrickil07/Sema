@@ -29,7 +29,17 @@ On two test paragraphs (the same news text in each language) about half of the c
 
 ## Where it lives
 
-In the desktop app: **Alt+Shift+L** on a selection, or the tray menu, opens the Learn window (`sema/learn_ui.py`) with three tabs: *Bridges in this text*, *Rules*, *Practice*. Words and examples are spoken with the current Sema voice. The browser bridge has `POST /learn/analyze` so the extension can show bridges on web pages later.
+In the desktop app: **Alt+Shift+L** on a selection, or the tray menu, opens the learning page (`sema/learn/web/index.html`) in an Edge app window. Sema's local server serves the page at `http://127.0.0.1:51789/learn`, and the pairing code is passed in the address. The page uses Selah's design language: Gloock, Figtree and JetBrains Mono fonts, lapis and gold accents, one color per family, mono breadcrumbs and eyebrows.
+
+- **Map, zoom level Z0:** every rule as a card, grouped by family, with one square per word. The strip at the bottom covers every rule; drag across it to fly from rule to rule.
+- **Rule, Z1:** the rule with an animated example, progress, its words, and "most connected rules", meaning rules that often work together on one word.
+- **Word, Z2:** the pair at display size with the changing part highlighted, the rule's explanation, and "Hear both".
+- **Read:** paste text, or arrive with the selection. Bridges are underlined in their family's color; false friends are red and dashed.
+- **Practice:** a daily plan (1, 2 or 3 rules a day), a streak, and a quiz per rule. Progress is saved in the page's local storage.
+
+Audio goes through Sema's own voice (`POST /speak`). If that fails, the browser's voice is used.
+
+Endpoints: `GET /learn` (the page), `GET /learn/data`, `POST /learn/analyze`, `POST /learn/profile`.
 
 ## Not done yet
 

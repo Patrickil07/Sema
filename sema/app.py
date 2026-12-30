@@ -43,6 +43,22 @@ def _icon_image():
     return img
 
 
+def open_app_window(url: str):
+    """Open a page in its own window, without browser tabs or address bar (Edge app mode),
+    falling back to the default browser."""
+    import shutil
+    import subprocess
+    import webbrowser
+    candidates = [shutil.which("msedge")] + [
+        os.path.join(os.environ.get(v, ""), r"Microsoft\Edge\Application\msedge.exe")
+        for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    for exe in candidates:
+        if exe and os.path.isfile(exe):
+            subprocess.Popen([exe, f"--app={url}", "--window-size=1180,820"])
+            return
+    webbrowser.open(url)
+
+
 class SemaApp:
     def __init__(self):
         self.cfg = Config()
@@ -53,6 +69,7 @@ class SemaApp:
         self.player = MiniPlayer(self.root, self.engine)
         self.worker = ThreadPoolExecutor(1, initializer=_init_worker, thread_name_prefix="sema-capture")
         self.icon = None
+        self._server_started = False
 
     # ------------------------------------------------------------------ actions
     def _say(self, text: str, source: str, empty_msg: str):
@@ -102,15 +119,19 @@ class SemaApp:
         self.bridge.call(lambda: RegionPicker(self.root, done))
 
     def learn(self):
-        """Open the learning mode on the selected text (or empty, to paste into)."""
+        """Open the learning page on the selected text (or on the map, if nothing is selected)."""
         def go():
             text, _ = capture.get_selection()
-            self.bridge.call(lambda: self._open_learn(text or ""))
+            server.LEARN_INBOX["text"] = (text or "").strip()[:50000]
+            self._open_learn()
         self._bg(go)
 
-    def _open_learn(self, text: str):
-        from .learn_ui import LearnWindow
-        LearnWindow(self.root, self.engine, text)
+    def _open_learn(self):
+        if not self._server_started:
+            server.start(self.engine)
+            self._server_started = True
+        url = f"http://127.0.0.1:{self.cfg['server']['port']}/learn#t={self.cfg['server']['token']}"
+        open_app_window(url)
 
     # ------------------------------------------------------------------ hotkeys
     def register_hotkeys(self):
@@ -228,6 +249,7 @@ class SemaApp:
     def run(self):
         if self.cfg["server"]["enabled"]:
             server.start(self.engine)
+            self._server_started = True
         self.register_hotkeys()
         self.build_tray()
         self._warm_natural_voice()

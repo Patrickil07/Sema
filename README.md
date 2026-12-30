@@ -93,10 +93,12 @@ When the desktop app is running and paired, the extension uses its voices and te
 
 Sema can also teach English to Spanish speakers, or Spanish to English speakers, through the words you already know. About 34% of everyday English words and about 75% of academic English words have a Spanish cognate (Lubliner & Hiebert, 2011), so instead of flashcards, Sema teaches the spelling rules that turn one into the other: *-ción → -tion*, *-dad → -ty*, *-mente → -ly*, *es- + consonant → s-*, *f → ph* and about 40 more.
 
-- Select text in Spanish or English anywhere and press **Alt+Shift+L**, or choose **Learn Spanish ⇄ English** in the tray menu.
-- **Bridges in this text** colors every word you can already recognize in green and every false friend in red (*embarazada* is "pregnant", not "embarrassed"). Click a word to see the rule that links it and hear both words.
-- **Rules** lists each rule with its words, the most useful first.
-- **Practice** quizzes you on one rule at a time.
+- Select text in Spanish or English anywhere and press **Alt+Shift+L**, or choose **Learn Spanish ⇄ English** in the tray menu. Sema opens its learning page in its own window (Edge app mode, or your default browser).
+- **Map** shows every rule as a card, grouped and colored by family (nouns, adjectives, verbs, spelling, false friends...). Each small square is a word. You zoom from the map into a rule, and from a rule into one word, where the part that changes is highlighted and you can hear both words. A strip at the bottom lets you drag across every rule.
+- **Read** colors every word you can already recognize, by family, and marks false friends (*embarazada* is "pregnant", not "embarrassed"). Tap a word to zoom in.
+- **Practice** keeps a daily plan and a streak, and quizzes you on one rule at a time.
+
+The look and the zoom levels follow Selah, the Bible app.
 
 Choose which language you know and which you are learning at the top of the window. 253 hand-checked cognate pairs and 51 false friends are built in; with the `wordfreq` package (installed by `setup.bat`) the rules also find cognates outside that list, and Sema marks those as strong guesses.
 

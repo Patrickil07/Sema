@@ -8,6 +8,22 @@ from .bridge import _explain, _pairs
 from .data_es_en import COGNATES, FALSE_FRIENDS
 
 
+# Rule families, shown as colored groups on the map (like book groups in Selah).
+FAMILIES = [
+    ("nouns", "Nouns", "cion-tion sion-sion dad-ty tad-ty encia-ence ancia-ance cia-cy cio-ce ia-y io-y ismo-ism ista-ist ura-ure ulo-le"),
+    ("adjectives", "Adjectives", "oso-ous ario-ary ante-ant ente-ent iante-ent ico-ic ico-ical ivo-ive cional-tional io-ious"),
+    ("verbs", "Verbs", "izar-ize ificar-ify ar-ate ar-e ar- er- ir-e ir- ado-ated ado-ed ido-ed"),
+    ("adverbs", "Adverbs", "mente-ly"),
+    ("endings", "Any word", "o- o-e ro-er"),
+    ("beginnings", "Beginnings", "es-s des-dis"),
+    ("spelling", "Spelling", "f-ph t-th i-y c-ch cu-qu double nm-mm"),
+    ("same", "Same word", "same"),
+    ("lookalikes", "Look-alikes", "irregular"),
+    ("false", "False friends", "false_friends"),
+]
+FAMILY_OF = {rid: fid for fid, _, ids in FAMILIES for rid in ids.split()}
+
+
 def _lesson_rules(used: tuple) -> list[str]:
     """A pair belongs to every lesson whose rule it uses (filosofía is in -ía → -y and f → ph)."""
     out = []
@@ -42,9 +58,25 @@ def lessons() -> list[dict]:
         kind = R.ALL_RULES[l["id"]].kind if l["id"] in R.ALL_RULES else "rest"
         return ({"suffix": 0, "prefix": 0, "spelling": 1}.get(kind, 2), -l["count"])
     out.sort(key=order)
+    for l in out:
+        l["family"] = FAMILY_OF.get(l["id"], "endings")
     out.append({"id": "false_friends", "title": "False friends", "count": len(list(_pairs(FALSE_FRIENDS))),
                 "tip": "These look like a bridge and are not. Learn them as exceptions.",
-                "pairs": [(es, rest.split("|")[1].strip()) for es, rest in _pairs(FALSE_FRIENDS)]})
+                "pairs": [(es, rest.split("|")[1].strip()) for es, rest in _pairs(FALSE_FRIENDS)],
+                "looks": {es: rest.split("|")[0].strip() for es, rest in _pairs(FALSE_FRIENDS)}, "family": "false"})
+    return out
+
+
+def links() -> dict:
+    """How often two rules work together on one word (filosofía uses -ía → -y and f → ph).
+    Shown like Selah's "most connected books"."""
+    out: dict[str, dict[str, int]] = {}
+    for es, en in _pairs(COGNATES):
+        rs = _lesson_rules(_explain(es, en))
+        for a in rs:
+            for b in rs:
+                if a != b:
+                    out.setdefault(a, {})[b] = out.setdefault(a, {}).get(b, 0) + 1
     return out
 
 
